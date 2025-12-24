@@ -82,6 +82,9 @@ function App() {
                 <Route path="/shop" element={<Shop />} />
                 <Route path="/articles" element={<ArticlesPage />} />
                 <Route path="/articles/:id" element={<ArticleDetail />} />
+                <Route path="/personality-tests" element={<PersonalityTestsLanding />} />
+                <Route path="/test/:testType" element={<PersonalityTest />} />
+                <Route path="/test/result/:testType/:result" element={<PersonalityTestResult />} />
                 <Route path="/certificate-verify" element={<CertificateVerify />} />
               </Routes>
               <Footer />
