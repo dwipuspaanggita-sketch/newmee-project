@@ -174,7 +174,15 @@ async def approve_payment(
         if not ObjectId.is_valid(payment_id):
             raise HTTPException(status_code=400, detail="Invalid payment ID")
         
-        payment = await db.payments.find_one({"_id": ObjectId(payment_id)})
+        # Check in payment_proofs first
+        payment = await db.payment_proofs.find_one({"_id": ObjectId(payment_id)})
+        collection = "payment_proofs"
+        
+        # If not found, check in payments collection
+        if not payment:
+            payment = await db.payments.find_one({"_id": ObjectId(payment_id)})
+            collection = "payments"
+        
         if not payment:
             raise HTTPException(status_code=404, detail="Payment not found")
         
@@ -190,21 +198,38 @@ async def approve_payment(
         if approval.notes:
             update_data["notes"] = approval.notes
         
-        # Update payment
-        await db.payments.update_one(
-            {"_id": ObjectId(payment_id)},
-            {"$set": update_data}
-        )
-        
-        # Update registration status if approved
-        if approval.status == "approved":
-            await db.registrations.update_one(
-                {"_id": ObjectId(payment["registrationId"])},
-                {"$set": {
-                    "testStatus": "approved",
-                    "isMember": True
-                }}
+        # Update payment in correct collection
+        if collection == "payment_proofs":
+            await db.payment_proofs.update_one(
+                {"_id": ObjectId(payment_id)},
+                {"$set": update_data}
             )
+            
+            # Update user status if approved
+            if approval.status == "approved" and payment.get("userId"):
+                await db.users.update_one(
+                    {"_id": ObjectId(payment["userId"])},
+                    {"$set": {
+                        "paymentStatus": "approved",
+                        "paidTestStatus": "in_progress",
+                        "paymentDate": datetime.utcnow()
+                    }}
+                )
+        else:
+            await db.payments.update_one(
+                {"_id": ObjectId(payment_id)},
+                {"$set": update_data}
+            )
+            
+            # Update registration status if approved
+            if approval.status == "approved" and payment.get("registrationId"):
+                await db.registrations.update_one(
+                    {"_id": ObjectId(payment["registrationId"])},
+                    {"$set": {
+                        "testStatus": "approved",
+                        "isMember": True
+                    }}
+                )
         
         return {
             "success": True,
