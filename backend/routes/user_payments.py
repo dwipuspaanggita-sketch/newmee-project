@@ -343,3 +343,109 @@ async def get_test_price():
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+
+
+@router.post("/midtrans-notification", response_model=dict)
+async def midtrans_notification_handler(notification: dict):
+    """
+    Handle Midtrans payment notification (webhook)
+    This endpoint is called by Midtrans when payment status changes
+    """
+    try:
+        if not core_api:
+            logger.warning("Midtrans notification received but CoreAPI not initialized")
+            return {"success": False, "message": "Payment service not configured"}
+        
+        logger.info(f"Received Midtrans notification: {notification}")
+        
+        # Verify notification from Midtrans
+        status_response = core_api.transactions.notification(notification)
+        
+        order_id = status_response.get('order_id')
+        transaction_status = status_response.get('transaction_status')
+        fraud_status = status_response.get('fraud_status')
+        payment_type = status_response.get('payment_type')
+        
+        logger.info(f"Order {order_id} - Status: {transaction_status}, Fraud: {fraud_status}")
+        
+        # Update payment record in database
+        payment = await db.payment_proofs.find_one({"orderId": order_id})
+        
+        if not payment:
+            logger.warning(f"Payment record not found for order {order_id}")
+            return {"success": False, "message": "Payment not found"}
+        
+        # Determine final status
+        final_status = "pending"
+        
+        if transaction_status == 'capture':
+            if fraud_status == 'accept':
+                final_status = "settlement"
+            else:
+                final_status = "pending"
+        elif transaction_status == 'settlement':
+            final_status = "settlement"
+        elif transaction_status in ['cancel', 'deny', 'expire']:
+            final_status = "failed"
+        elif transaction_status == 'pending':
+            final_status = "pending"
+        
+        # Update payment proof record
+        await db.payment_proofs.update_one(
+            {"orderId": order_id},
+            {"$set": {
+                "status": final_status,
+                "transactionStatus": transaction_status,
+                "fraudStatus": fraud_status,
+                "updatedAt": datetime.utcnow(),
+                "midtransNotification": status_response
+            }}
+        )
+        
+        # If payment is successful, update user status
+        if final_status == "settlement":
+            user_id = payment.get("userId")
+            if user_id:
+                # Update user payment status
+                await db.users.update_one(
+                    {"_id": ObjectId(user_id)},
+                    {"$set": {
+                        "paymentStatus": "approved",
+                        "paymentDate": datetime.utcnow(),
+                        "paidTestStatus": "in_progress"  # Allow user to take paid test
+                    }}
+                )
+                
+                # Credit referral bonus if user used a referral code
+                user = await db.users.find_one({"_id": ObjectId(user_id)})
+                if user and user.get("usedReferralCode"):
+                    await credit_referral_bonus(user.get("usedReferralCode"), user_id)
+                    logger.info(f"Referral bonus credited for order {order_id}")
+                
+                logger.info(f"User {user_id} payment approved for order {order_id}")
+        elif final_status == "failed":
+            # Update user status if payment failed
+            user_id = payment.get("userId")
+            if user_id:
+                await db.users.update_one(
+                    {"_id": ObjectId(user_id)},
+                    {"$set": {
+                        "paymentStatus": "unpaid",
+                        "currentOrderId": None
+                    }}
+                )
+                logger.info(f"Payment failed for order {order_id}")
+        
+        return {
+            "success": True,
+            "order_id": order_id,
+            "status": final_status,
+            "message": "Notification processed"
+        }
+        
+    except Exception as e:
+        logger.error(f"Error processing Midtrans notification: {str(e)}", exc_info=True)
+        return {
+            "success": False,
+            "error": str(e)
+        }
