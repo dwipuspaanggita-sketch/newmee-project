@@ -11,9 +11,11 @@ const Footer = () => {
           {/* About */}
           <div className="space-y-4">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center">
-                <span className="text-lg font-bold text-[#1a1a1a]">N</span>
-              </div>
+              <img 
+                src="/logo.png" 
+                alt="NEWME CLASS Logo" 
+                className="w-12 h-12 object-contain"
+              />
               <div>
                 <h3 className="text-white text-lg font-bold">NEWME CLASS</h3>
                 <p className="text-yellow-400 text-xs">{siteInfo.tagline}</p>
