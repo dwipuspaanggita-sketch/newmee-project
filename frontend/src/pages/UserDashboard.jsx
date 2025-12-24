@@ -21,6 +21,9 @@ const UserDashboard = () => {
   const [runningInfo, setRunningInfo] = useState([]);
   const [referralSettings, setReferralSettings] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [qrisData, setQrisData] = useState(null);
+  const [loadingQris, setLoadingQris] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
 
   useEffect(() => {
     loadAllData();
