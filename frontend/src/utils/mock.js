@@ -4,7 +4,7 @@ export const siteInfo = {
   name: 'NEWME CLASS',
   tagline: 'Kelas Peduli Talenta',
   companyName: 'PT. MITRA SEMESTA EDUCLASS',
-  website: 'www.newmeclass.com',
+  website: 'www.newmeclass.id',
   email: 'newmeclass@gmail.com',
   phone: '0895.0267.1691',
   address: 'Jl. Puskesmas I - Komp. Golden Seroja - A1',
