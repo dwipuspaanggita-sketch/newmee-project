@@ -149,6 +149,61 @@ const UserDashboard = () => {
     }
   };
 
+  const handleCreateQRIS = async () => {
+    setLoadingQris(true);
+    try {
+      const response = await userPaymentsAPI.createQRIS();
+      
+      if (response.data.success) {
+        setQrisData(response.data);
+        toast({
+          title: 'QRIS Dibuat!',
+          description: 'Scan QR code untuk melanjutkan pembayaran'
+        });
+        
+        // Auto check payment status every 5 seconds
+        const interval = setInterval(async () => {
+          await handleCheckPaymentStatus(response.data.orderId);
+        }, 5000);
+        
+        // Clear interval after 1 hour (expiry time)
+        setTimeout(() => {
+          clearInterval(interval);
+        }, 60 * 60 * 1000);
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: error.response?.data?.detail || 'Gagal membuat QRIS payment',
+        variant: 'destructive'
+      });
+    } finally {
+      setLoadingQris(false);
+    }
+  };
+
+  const handleCheckPaymentStatus = async (orderId) => {
+    if (checkingPayment) return;
+    
+    setCheckingPayment(true);
+    try {
+      const response = await userPaymentsAPI.checkPayment(orderId);
+      
+      if (response.data.status === 'settlement') {
+        toast({
+          title: 'Pembayaran Berhasil!',
+          description: 'Pembayaran Anda telah dikonfirmasi'
+        });
+        setQrisData(null);
+        await loadUserData();
+      }
+    } catch (error) {
+      console.error('Error checking payment:', error);
+    } finally {
+      setCheckingPayment(false);
+    }
+  };
+
   const handleLogout = () => {
     localStorage.removeItem('user_token');
     localStorage.removeItem('user_data');
