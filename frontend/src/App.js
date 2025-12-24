@@ -13,6 +13,8 @@ import Services from './pages/Services';
 import Contact from './pages/Contact';
 import Shop from './pages/Shop';
 import CertificateVerify from './pages/CertificateVerify';
+import ArticlesPage from './pages/ArticlesPage';
+import ArticleDetail from './pages/ArticleDetail';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import UserDashboard from './pages/UserDashboard';
