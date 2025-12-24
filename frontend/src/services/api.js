@@ -243,6 +243,15 @@ export const runningInfoAPI = {
   delete: (id) => apiClient.delete(`/running-info/${id}`),
 };
 
+// Personality Tests API
+export const personalityTestsAPI = {
+  getQuestions: (testType, includePremium) => apiClient.get(`/personality-tests/questions/${testType}?include_premium=${includePremium}`),
+  submitTest: (data) => apiClient.post('/personality-tests/submit', data),
+  getDescription: (personalityType) => apiClient.get(`/personality-tests/descriptions/${personalityType}`),
+  getMyResults: () => apiClient.get('/personality-tests/my-results'),
+  getStats: () => apiClient.get('/personality-tests/stats'),
+};
+
 // Health check
 export const healthCheck = () => apiClient.get('/health');
 
