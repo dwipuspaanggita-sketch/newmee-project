@@ -137,9 +137,11 @@ const Home = () => {
         <div className="absolute inset-0 bg-gradient-to-br from-yellow-400/5 to-transparent"></div>
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
           <div className="inline-block mb-6">
-            <div className="w-32 h-32 mx-auto bg-gradient-to-br from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center shadow-2xl shadow-yellow-400/20 animate-pulse">
-              <span className="text-6xl font-bold text-[#1a1a1a]">N</span>
-            </div>
+            <img 
+              src="/logo.png" 
+              alt="NEWME CLASS Logo" 
+              className="w-32 h-32 mx-auto object-contain animate-pulse"
+            />
           </div>
           
           {isLoggedIn && userData ? (
