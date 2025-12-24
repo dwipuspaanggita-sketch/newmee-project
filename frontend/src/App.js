@@ -18,6 +18,7 @@ import ArticleDetail from './pages/ArticleDetail';
 import PersonalityTestsLanding from './pages/PersonalityTestsLanding';
 import PersonalityTest from './pages/PersonalityTest';
 import PersonalityTestResult from './pages/PersonalityTestResult';
+import TestSelection from './pages/TestSelection';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import UserDashboard from './pages/UserDashboard';
@@ -85,6 +86,7 @@ function App() {
                 <Route path="/personality-tests" element={<PersonalityTestsLanding />} />
                 <Route path="/test/:testType" element={<PersonalityTest />} />
                 <Route path="/test/result/:testType/:result" element={<PersonalityTestResult />} />
+                <Route path="/test-selection" element={<TestSelection />} />
                 <Route path="/certificate-verify" element={<CertificateVerify />} />
               </Routes>
               <Footer />
