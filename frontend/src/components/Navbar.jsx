@@ -38,9 +38,11 @@ const Navbar = () => {
           {/* Logo */}
           <div className="flex items-center">
             <Link to="/" className="flex items-center space-x-3 group">
-              <div className="w-12 h-12 bg-gradient-to-br from-yellow-400 to-yellow-500 rounded-full flex items-center justify-center transform transition-transform group-hover:scale-110">
-                <span className="text-2xl font-bold text-[#1a1a1a]">N</span>
-              </div>
+              <img 
+                src="/logo.png" 
+                alt="NEWME CLASS Logo" 
+                className="w-12 h-12 object-contain transform transition-transform group-hover:scale-110"
+              />
               <div className="flex flex-col">
                 <span className="text-white text-xl font-bold tracking-tight">NEWME CLASS</span>
                 <span className="text-yellow-400 text-xs">Kelas Peduli Talenta</span>
