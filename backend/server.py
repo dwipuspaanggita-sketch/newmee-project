@@ -31,6 +31,7 @@ from routes.user_payments import router as user_payments_router
 from routes.referrals import router as referrals_router
 from routes.articles import router as articles_router
 from routes.running_info import router as running_info_router
+from routes.personality_tests import router as personality_tests_router
 
 # Create the main app without a prefix
 app = FastAPI(
@@ -74,6 +75,7 @@ app.include_router(user_payments_router)
 app.include_router(referrals_router)
 app.include_router(articles_router)
 app.include_router(running_info_router)
+app.include_router(personality_tests_router)
 
 # Include the base api router
 app.include_router(api_router)
