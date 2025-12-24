@@ -1,0 +1,345 @@
+from fastapi import APIRouter, HTTPException, UploadFile, File, Form, Depends
+from typing import List, Optional
+from database import get_db
+from datetime import datetime
+from bson import ObjectId
+from routes.auth import get_current_user
+import uuid
+import os
+import logging
+from pathlib import Path
+
+router = APIRouter(prefix="/api/user-payments", tags=["user-payments"])
+db = get_db()
+logger = logging.getLogger(__name__)
+
+# Upload directory
+UPLOAD_DIR = Path("/app/frontend/public/uploads/payments")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+# Midtrans Configuration
+MIDTRANS_SERVER_KEY = os.environ.get("MIDTRANS_SERVER_KEY", "")
+MIDTRANS_CLIENT_KEY = os.environ.get("MIDTRANS_CLIENT_KEY", "")
+MIDTRANS_IS_PRODUCTION = os.environ.get("MIDTRANS_IS_PRODUCTION", "False") == "True"
+
+# Initialize Midtrans CoreAPI for QRIS
+core_api = None
+if MIDTRANS_SERVER_KEY:
+    try:
+        import midtransclient
+        core_api = midtransclient.CoreApi(
+            is_production=MIDTRANS_IS_PRODUCTION,
+            server_key=MIDTRANS_SERVER_KEY,
+            client_key=MIDTRANS_CLIENT_KEY
+        )
+        logger.info("Midtrans CoreAPI initialized for QRIS")
+    except Exception as e:
+        logger.warning(f"Midtrans CoreAPI not initialized: {str(e)}")
+
+@router.post("/create-qris", response_model=dict)
+async def create_qris_payment(current_user: dict = Depends(get_current_user)):
+    """
+    Create QRIS payment for test premium via Midtrans
+    """
+    try:
+        if not core_api:
+            raise HTTPException(
+                status_code=503,
+                detail="Payment service not configured. Please add Midtrans API keys."
+            )
+        
+        # Get test price from settings
+        settings = await db.settings.find_one()
+        test_price = int(settings.get("paymentAmount", 50000)) if settings else 50000
+        
+        # Generate unique order ID
+        order_id = f"TEST-{str(current_user['_id'])[-8:]}-{uuid.uuid4().hex[:8].upper()}"
+        
+        # Create QRIS transaction parameter
+        param = {
+            "payment_type": "qris",
+            "transaction_details": {
+                "order_id": order_id,
+                "gross_amount": test_price
+            },
+            "qris": {
+                "acquirer": "gopay"
+            },
+            "customer_details": {
+                "first_name": current_user.get("fullName", "User"),
+                "email": current_user.get("email"),
+                "phone": current_user.get("whatsapp", "")
+            },
+            "item_details": [{
+                "id": "test-premium",
+                "price": test_price,
+                "quantity": 1,
+                "name": "NEWME Test Premium"
+            }]
+        }
+        
+        # Call Midtrans API
+        transaction = core_api.charge(param)
+        
+        # Extract QRIS actions
+        qris_string = None
+        qris_url = None
+        expiry_time = None
+        
+        for action in transaction.get("actions", []):
+            if action.get("name") == "generate-qr-code":
+                qris_url = action.get("url")
+            if action.get("name") == "deeplink-redirect":
+                qris_string = action.get("url")
+        
+        expiry_time = transaction.get("expiry_time")
+        
+        # Store payment record
+        payment_doc = {
+            "userId": str(current_user["_id"]),
+            "userEmail": current_user["email"],
+            "userName": current_user["fullName"],
+            "orderId": order_id,
+            "transactionId": transaction.get("transaction_id"),
+            "paymentType": "qris",
+            "paymentMethod": "midtrans_qris",
+            "grossAmount": test_price,
+            "qrisString": qris_string,
+            "qrisUrl": qris_url,
+            "expiryTime": expiry_time,
+            "status": "pending",
+            "midtransResponse": transaction,
+            "createdAt": datetime.utcnow()
+        }
+        
+        await db.payment_proofs.insert_one(payment_doc)
+        
+        # Update user payment status
+        await db.users.update_one(
+            {"_id": current_user["_id"]},
+            {"$set": {
+                "paymentStatus": "pending",
+                "currentOrderId": order_id
+            }}
+        )
+        
+        return {
+            "success": True,
+            "orderId": order_id,
+            "transactionId": transaction.get("transaction_id"),
+            "qrisUrl": qris_url,
+            "qrisString": qris_string,
+            "grossAmount": test_price,
+            "expiryTime": expiry_time,
+            "message": "QRIS berhasil dibuat. Scan untuk membayar."
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"QRIS creation error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Gagal membuat QRIS: {str(e)}")
+
+@router.get("/check-payment/{order_id}", response_model=dict)
+async def check_payment_status(
+    order_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Check payment status from Midtrans
+    """
+    try:
+        if not core_api:
+            # Fallback to local status
+            payment = await db.payment_proofs.find_one({"orderId": order_id})
+            if payment:
+                return {
+                    "orderId": order_id,
+                    "status": payment.get("status", "unknown"),
+                    "grossAmount": payment.get("grossAmount")
+                }
+            raise HTTPException(status_code=404, detail="Payment not found")
+        
+        # Get status from Midtrans
+        status_response = core_api.transactions.status(order_id)
+        transaction_status = status_response.get("transaction_status")
+        
+        # Update local payment record
+        update_data = {
+            "status": transaction_status,
+            "updatedAt": datetime.utcnow(),
+            "midtransStatusResponse": status_response
+        }
+        
+        await db.payment_proofs.update_one(
+            {"orderId": order_id},
+            {"$set": update_data}
+        )
+        
+        # If settled, update user status
+        if transaction_status == "settlement":
+            payment = await db.payment_proofs.find_one({"orderId": order_id})
+            if payment:
+                await db.users.update_one(
+                    {"_id": ObjectId(payment["userId"])},
+                    {"$set": {
+                        "paymentStatus": "approved",
+                        "paymentDate": datetime.utcnow()
+                    }}
+                )
+                
+                # Credit referral bonus if applicable
+                user = await db.users.find_one({"_id": ObjectId(payment["userId"])})
+                if user and user.get("usedReferralCode"):
+                    await credit_referral_bonus(user.get("usedReferralCode"), payment["userId"])
+        
+        return {
+            "orderId": order_id,
+            "status": transaction_status,
+            "grossAmount": status_response.get("gross_amount"),
+            "paymentType": status_response.get("payment_type")
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Payment status check error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+
+async def credit_referral_bonus(referral_code: str, referred_user_id: str):
+    """Credit referral bonus when payment is successful"""
+    try:
+        referrer = await db.users.find_one({"myReferralCode": referral_code})
+        if referrer:
+            # Get bonus amount from settings
+            ref_settings = await db.referral_settings.find_one({})
+            bonus_amount = ref_settings.get("bonusPerReferral", 10000) if ref_settings else 10000
+            
+            # Update referral transaction status
+            await db.referral_transactions.update_one(
+                {"referrerId": str(referrer["_id"]), "referredId": referred_user_id, "status": "pending"},
+                {"$set": {
+                    "status": "credited",
+                    "creditedAt": datetime.utcnow()
+                }}
+            )
+            
+            # Add bonus to referrer
+            await db.users.update_one(
+                {"_id": referrer["_id"]},
+                {"$inc": {"referralBonus": bonus_amount}}
+            )
+            
+            logger.info(f"Credited {bonus_amount} to referrer {referrer['email']}")
+    except Exception as e:
+        logger.error(f"Error crediting referral bonus: {str(e)}")
+
+@router.post("/upload-proof", response_model=dict)
+async def upload_payment_proof(
+    paymentType: str = Form(...),  # test, shop
+    paymentMethod: str = Form("bank"),  # bank, qris
+    paymentAmount: float = Form(None),
+    orderId: Optional[str] = Form(None),
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)
+):
+    """
+    Upload payment proof (for test registration or shop purchase)
+    """
+    try:
+        # Validate file type
+        allowed_extensions = {'png', 'jpg', 'jpeg'}
+        file_extension = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else ''
+        
+        if file_extension not in allowed_extensions:
+            raise HTTPException(status_code=400, detail="Hanya file PNG, JPG, JPEG yang diperbolehkan")
+        
+        # Save file
+        unique_filename = f"{uuid.uuid4()}.{file_extension}"
+        file_path = UPLOAD_DIR / unique_filename
+        
+        contents = await file.read()
+        with open(file_path, 'wb') as f:
+            f.write(contents)
+        
+        proof_url = f"/uploads/payments/{unique_filename}"
+        
+        # Get test price from settings if not provided
+        if not paymentAmount:
+            settings = await db.settings.find_one()
+            paymentAmount = settings.get("paymentAmount", 50000) if settings else 50000
+        
+        # Create payment record
+        payment_doc = {
+            "userId": str(current_user["_id"]),
+            "userEmail": current_user["email"],
+            "userName": current_user["fullName"],
+            "paymentType": paymentType,
+            "paymentMethod": paymentMethod,
+            "grossAmount": paymentAmount,
+            "orderId": orderId or f"MANUAL-{uuid.uuid4().hex[:8].upper()}",
+            "proofUrl": proof_url,
+            "status": "pending",
+            "createdAt": datetime.utcnow()
+        }
+        
+        result = await db.payment_proofs.insert_one(payment_doc)
+        
+        # Update user payment status if it's for test
+        if paymentType == "test":
+            await db.users.update_one(
+                {"_id": current_user["_id"]},
+                {"$set": {
+                    "paymentStatus": "pending",
+                    "paymentProofUrl": proof_url,
+                    "paymentMethod": paymentMethod
+                }}
+            )
+        
+        return {
+            "success": True,
+            "paymentId": str(result.inserted_id),
+            "proofUrl": proof_url,
+            "message": "Bukti pembayaran berhasil diupload. Menunggu verifikasi admin."
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+
+@router.get("/my-payments", response_model=List[dict])
+async def get_my_payments(current_user: dict = Depends(get_current_user)):
+    """
+    Get current user's payment history
+    """
+    try:
+        cursor = db.payment_proofs.find({"userId": str(current_user["_id"])}).sort("createdAt", -1)
+        payments = await cursor.to_list(100)
+        
+        for payment in payments:
+            payment["_id"] = str(payment["_id"])
+        
+        return payments
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
+
+@router.get("/test-price", response_model=dict)
+async def get_test_price():
+    """
+    Get current test price from settings
+    """
+    try:
+        settings = await db.settings.find_one()
+        if settings:
+            return {
+                "price": settings.get("paymentAmount", 50000),
+                "requirePayment": settings.get("requirePayment", True),
+                "paymentInstructions": settings.get("paymentInstructions", "Transfer ke rekening yang tertera")
+            }
+        return {
+            "price": 50000,
+            "requirePayment": True,
+            "paymentInstructions": "Transfer ke rekening yang tertera"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error: {str(e)}")

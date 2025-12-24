@@ -1,51 +1,87 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
-
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
-
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+import React from 'react';
+import './App.css';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import Navbar from './components/Navbar';
+import Footer from './components/Footer';
+import VisitorTracker from './components/VisitorTracker';
+import SEOHead from './components/SEOHead';
+import Home from './pages/Home';
+import CompanyProfile from './pages/CompanyProfile';
+import KelasGaliBakat from './pages/KelasGaliBakat';
+import NewmeTest from './pages/NewmeTest';
+import Services from './pages/Services';
+import Contact from './pages/Contact';
+import Shop from './pages/Shop';
+import CertificateVerify from './pages/CertificateVerify';
+import Login from './pages/auth/Login';
+import Register from './pages/auth/Register';
+import UserDashboard from './pages/UserDashboard';
+import UserTest from './pages/UserTest';
+import AdminLogin from './pages/admin/AdminLogin';
+import AdminLayout from './pages/admin/AdminLayout';
+import DashboardHome from './pages/admin/DashboardHome';
+import Users from './pages/admin/Users';
+import Payments from './pages/admin/Payments';
+import Products from './pages/admin/Products';
+import Questions from './pages/admin/Questions';
+import Certificates from './pages/admin/Certificates';
+import Banners from './pages/admin/Banners';
+import Analytics from './pages/admin/Analytics';
+import Settings from './pages/admin/Settings';
+import Referrals from './pages/admin/Referrals';
+import Articles from './pages/admin/Articles';
+import RunningInfo from './pages/admin/RunningInfo';
+import { Toaster } from './components/ui/toaster';
 
 function App() {
   return (
     <div className="App">
       <BrowserRouter>
+        <SEOHead />
+        <VisitorTracker />
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
+          {/* Auth routes (no navbar/footer) */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/dashboard" element={<UserDashboard />} />
+          <Route path="/user-test" element={<UserTest />} />
+          
+          {/* Admin routes with layout */}
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route path="dashboard" element={<DashboardHome />} />
+            <Route path="users" element={<Users />} />
+            <Route path="payments" element={<Payments />} />
+            <Route path="products" element={<Products />} />
+            <Route path="questions" element={<Questions />} />
+            <Route path="certificates" element={<Certificates />} />
+            <Route path="banners" element={<Banners />} />
+            <Route path="referrals" element={<Referrals />} />
+            <Route path="articles" element={<Articles />} />
+            <Route path="running-info" element={<RunningInfo />} />
+            <Route path="analytics" element={<Analytics />} />
+            <Route path="settings" element={<Settings />} />
           </Route>
+          
+          {/* Public routes with navbar/footer */}
+          <Route path="/*" element={
+            <>
+              <Navbar />
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/company-profile" element={<CompanyProfile />} />
+                <Route path="/kelas-gali-bakat" element={<KelasGaliBakat />} />
+                <Route path="/newme-test" element={<NewmeTest />} />
+                <Route path="/services/:serviceId" element={<Services />} />
+                <Route path="/contact" element={<Contact />} />
+                <Route path="/shop" element={<Shop />} />
+                <Route path="/certificate-verify" element={<CertificateVerify />} />
+              </Routes>
+              <Footer />
+            </>
+          } />
         </Routes>
+        <Toaster />
       </BrowserRouter>
     </div>
   );
