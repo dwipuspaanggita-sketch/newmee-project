@@ -112,13 +112,52 @@ async def get_payments(
         if status:
             query["status"] = status
         
-        cursor = db.payments.find(query).skip(skip).limit(limit).sort("uploadedAt", -1)
-        payments = await cursor.to_list(length=limit)
+        # Check both payment_proofs and payments collections
+        cursor1 = db.payment_proofs.find(query).skip(skip).limit(limit).sort("createdAt", -1)
+        payments1 = await cursor1.to_list(length=limit)
         
-        for payment in payments:
-            payment["_id"] = str(payment["_id"])
+        cursor2 = db.payments.find(query).skip(skip).limit(limit).sort("uploadedAt", -1)
+        payments2 = await cursor2.to_list(length=limit)
         
-        return payments
+        # Combine and normalize data
+        all_payments = []
+        
+        # Process payment_proofs
+        for payment in payments1:
+            all_payments.append({
+                "_id": str(payment["_id"]),
+                "userId": payment.get("userId"),
+                "userName": payment.get("userName"),
+                "userEmail": payment.get("userEmail"),
+                "paymentAmount": payment.get("grossAmount", 0),
+                "paymentMethod": payment.get("paymentMethod", ""),
+                "paymentProofUrl": payment.get("proofUrl", ""),
+                "status": payment.get("status", "pending"),
+                "uploadedAt": payment.get("createdAt"),
+                "notes": payment.get("notes", ""),
+                "orderId": payment.get("orderId", "")
+            })
+        
+        # Process payments
+        for payment in payments2:
+            all_payments.append({
+                "_id": str(payment["_id"]),
+                "userId": payment.get("userId"),
+                "userName": payment.get("userName"),
+                "userEmail": payment.get("userEmail"),
+                "paymentAmount": payment.get("paymentAmount", 0),
+                "paymentMethod": payment.get("paymentMethod", ""),
+                "paymentProofUrl": payment.get("paymentProofUrl", ""),
+                "status": payment.get("status", "pending"),
+                "uploadedAt": payment.get("uploadedAt"),
+                "notes": payment.get("notes", ""),
+                "registrationId": payment.get("registrationId", "")
+            })
+        
+        # Sort by date
+        all_payments.sort(key=lambda x: x.get("uploadedAt", ""), reverse=True)
+        
+        return all_payments
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error: {str(e)}")
 
