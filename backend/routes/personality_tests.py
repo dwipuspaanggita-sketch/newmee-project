@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Depends
 from typing import List, Optional
 from pydantic import BaseModel
 from database import get_db
-from routes.auth import verify_token
+from routes.admin import verify_token
 from datetime import datetime
 
 router = APIRouter(prefix="/api/personality-tests", tags=["personality-tests"])
