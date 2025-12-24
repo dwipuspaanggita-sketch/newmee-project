@@ -23,7 +23,14 @@ const Questions = () => {
     order: 0
   });
 
-  const categories = ['personality', 'talent', 'skills', 'interest'];
+  const categories = [
+    'personality', 
+    'talent', 
+    'skills', 
+    'interest',
+    'Personality Test - Social Energy',
+    'Personality Test - Element Type'
+  ];
   const questionTypes = [
     { value: 'multiple_choice', label: 'Pilihan Ganda' },
     { value: 'text', label: 'Jawaban Teks' },
