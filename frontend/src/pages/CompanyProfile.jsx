@@ -10,9 +10,11 @@ const CompanyProfile = () => {
       {/* Header */}
       <section className="py-20 bg-gradient-to-br from-yellow-400 to-yellow-500">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="w-24 h-24 mx-auto bg-[#1a1a1a] rounded-full flex items-center justify-center mb-6 shadow-2xl">
-            <span className="text-5xl font-bold text-yellow-400">N</span>
-          </div>
+          <img 
+            src="/logo.png" 
+            alt="NEWME CLASS Logo" 
+            className="w-24 h-24 mx-auto object-contain mb-6"
+          />
           <h1 className="text-5xl md:text-6xl font-bold text-[#1a1a1a] mb-4">
             Company Profile
           </h1>
