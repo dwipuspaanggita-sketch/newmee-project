@@ -628,20 +628,85 @@ const UserDashboard = () => {
 
                     {/* QRIS Info */}
                     {paymentMethod === 'qris' && (
-                      <div className="bg-[#1a1a1a] rounded-lg p-4 text-center">
-                        <p className="text-yellow-400 font-semibold mb-3">Scan QRIS</p>
-                        {settings?.qrisImageUrl ? (
-                          <img 
-                            src={settings.qrisImageUrl} 
-                            alt="QRIS Code" 
-                            className="max-w-[200px] mx-auto rounded-lg"
-                          />
+                      <div className="bg-[#1a1a1a] rounded-lg p-4">
+                        <p className="text-yellow-400 font-semibold mb-3 text-center">Pembayaran QRIS via Midtrans</p>
+                        
+                        {!qrisData ? (
+                          <div className="text-center space-y-4">
+                            <p className="text-gray-400 text-sm">
+                              Klik tombol di bawah untuk generate QRIS code
+                            </p>
+                            <Button
+                              onClick={handleCreateQRIS}
+                              disabled={loadingQris}
+                              className="w-full bg-yellow-400 text-black hover:bg-yellow-500"
+                            >
+                              {loadingQris ? (
+                                <span className="flex items-center justify-center">
+                                  <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin mr-2"></div>
+                                  Membuat QRIS...
+                                </span>
+                              ) : (
+                                'Generate QRIS Code'
+                              )}
+                            </Button>
+                          </div>
                         ) : (
-                          <div className="w-48 h-48 mx-auto bg-gray-700 rounded-lg flex items-center justify-center">
-                            <p className="text-gray-500 text-sm">QRIS tidak tersedia</p>
+                          <div className="space-y-4">
+                            {qrisData.qrisUrl && (
+                              <div className="text-center">
+                                <img 
+                                  src={qrisData.qrisUrl} 
+                                  alt="QRIS Code" 
+                                  className="max-w-[250px] mx-auto rounded-lg border-2 border-yellow-400/30 p-2 bg-white"
+                                />
+                                <p className="text-gray-400 text-sm mt-3">
+                                  Scan kode QR di atas menggunakan aplikasi e-wallet atau m-banking
+                                </p>
+                                <p className="text-yellow-400 text-xs mt-2">
+                                  Berlaku sampai: {qrisData.expiryTime ? new Date(qrisData.expiryTime).toLocaleString('id-ID') : '1 jam'}
+                                </p>
+                              </div>
+                            )}
+                            
+                            <div className="bg-[#2a2a2a] rounded-lg p-3 space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-gray-400">Order ID:</span>
+                                <span className="text-white font-mono text-xs">{qrisData.orderId}</span>
+                              </div>
+                              <div className="flex justify-between text-sm">
+                                <span className="text-gray-400">Amount:</span>
+                                <span className="text-yellow-400 font-semibold">{formatPrice(qrisData.grossAmount)}</span>
+                              </div>
+                            </div>
+                            
+                            <Button
+                              onClick={() => handleCheckPaymentStatus(qrisData.orderId)}
+                              disabled={checkingPayment}
+                              variant="outline"
+                              className="w-full border-yellow-400/50 text-yellow-400 hover:bg-yellow-400/10"
+                            >
+                              {checkingPayment ? (
+                                <span className="flex items-center justify-center">
+                                  <div className="w-4 h-4 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin mr-2"></div>
+                                  Mengecek Status...
+                                </span>
+                              ) : (
+                                <span className="flex items-center justify-center">
+                                  <CheckCircle className="w-4 h-4 mr-2" />
+                                  Cek Status Pembayaran
+                                </span>
+                              )}
+                            </Button>
+                            
+                            <button
+                              onClick={() => setQrisData(null)}
+                              className="w-full text-gray-400 hover:text-gray-300 text-sm underline"
+                            >
+                              Buat QRIS Baru
+                            </button>
                           </div>
                         )}
-                        <p className="text-gray-400 text-sm mt-3">Scan kode QR di atas menggunakan aplikasi e-wallet atau m-banking</p>
                       </div>
                     )}
                   </CardContent>
